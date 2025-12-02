@@ -124,12 +124,13 @@ async def link_received(message: Message, state: FSMContext):
 async def stats_photo(message: Message, state: FSMContext, bot: Bot):
     data = await state.get_data()
     link = data.get("link")
+    tariff = data.get("tariff")  # <<< достаём тариф из state
 
     if not link:
         await message.answer("Сначала отправь ссылку на блог. Нажми /start и пройди шаги заново.")
         return
 
-    # 👉 если мы уже получили одно фото в этой заявке – ничего больше не анализируем
+    # 👉 если уже получили одно фото – не анализируем повторно
     if data.get("stats_received"):
         await message.answer(
             "Я уже получил твою статистику и анализирую её 🙌\n"
@@ -146,18 +147,19 @@ async def stats_photo(message: Message, state: FSMContext, bot: Bot):
     local_path = MEDIA_DIR / f"{message.from_user.id}_{ts}.jpg"
     await bot.download_file(file_path, destination=local_path)
 
-    # помечаем, что статистику уже получили, чтобы не дублировать анализ
+    # помечаем, что статистику уже получили
     await state.update_data(stats_received=True)
 
     await state.set_state(ApplicationState.processing)
     await message.answer("Супер, анализирую твою статистику, это займёт пару секунд…")
 
-    # создаём запись в БД
+    # создаём запись в БД + ПЕРЕДАЁМ tariff
     app_id = create_application(
         tg_user_id=message.from_user.id,
         tg_username=message.from_user.username,
         link=link,
         stats_image_path=str(local_path),
+        tariff=tariff,
     )
 
     # AI-анализ
